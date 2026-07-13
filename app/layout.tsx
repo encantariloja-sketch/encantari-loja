@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 import { CartProvider } from '@/lib/CartContext'
 import PageTracker from '@/components/PageTracker'
+import MetaPixel from '@/components/MetaPixel'
 
 export const metadata: Metadata = {
   title: { default: 'Encantari — Presentes & Decoração', template: '%s | Encantari' },
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR">
       <body>
+        <MetaPixel />
         <CartProvider>
           <PageTracker />
           {children}
