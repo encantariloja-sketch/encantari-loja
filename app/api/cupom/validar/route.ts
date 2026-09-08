@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase'
+import { isRegiaoSul } from '@/lib/regioes'
 
 export async function POST(req: Request) {
-  const { codigo, email, subtotal } = await req.json()
+  const { codigo, email, subtotal, estado } = await req.json()
 
   if (!codigo) return NextResponse.json({ valido: false, erro: 'Código não informado' })
 
@@ -45,6 +46,14 @@ export async function POST(req: Request) {
     }
   }
 
+  // Verifica restrição de região (frete grátis somente para o Sul)
+  if (cupom.tipo_desconto === 'frete_gratis_sul' && !isRegiaoSul(estado)) {
+    return NextResponse.json({
+      valido: false,
+      erro: 'Cupom válido apenas para entregas na região Sul (PR, SC e RS)',
+    })
+  }
+
   // Verifica valor mínimo
   const sub = Number(subtotal) || 0
   if (cupom.valor_minimo > 0 && sub < cupom.valor_minimo) {
@@ -62,7 +71,7 @@ export async function POST(req: Request) {
   } else if (cupom.tipo_desconto === 'valor_fixo') {
     desconto_calculado = Math.min(Number(cupom.valor), sub)
   }
-  // frete_gratis: desconto_calculado fica 0 (o frete é zerado no checkout)
+  // frete_gratis / frete_gratis_sul: desconto_calculado fica 0 (o frete é zerado no checkout)
 
   return NextResponse.json({
     valido: true,

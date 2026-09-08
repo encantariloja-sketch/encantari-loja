@@ -1,9 +1,9 @@
 'use client'
 import { useState, useEffect } from 'react'
-import { Ticket, Plus, Trash2, Power, Loader2, X, Tag, Percent, DollarSign, Truck } from 'lucide-react'
+import { Ticket, Plus, Trash2, Power, Loader2, X, Tag, Percent, DollarSign, Truck, MapPin } from 'lucide-react'
 
 type TipoLimite = 'vitalicio' | 'primeiros_usos' | 'uso_unico' | 'data_expiracao' | 'por_cliente'
-type TipoDesconto = 'percentual' | 'valor_fixo' | 'frete_gratis'
+type TipoDesconto = 'percentual' | 'valor_fixo' | 'frete_gratis' | 'frete_gratis_sul'
 
 interface Cupom {
   id: string
@@ -30,9 +30,10 @@ const TIPOS_LIMITE: { id: TipoLimite; label: string; desc: string }[] = [
 ]
 
 const TIPOS_DESCONTO: { id: TipoDesconto; label: string; icon: React.ElementType }[] = [
-  { id: 'percentual',  label: 'Percentual (%)',   icon: Percent     },
-  { id: 'valor_fixo',  label: 'Valor fixo (R$)',  icon: DollarSign  },
-  { id: 'frete_gratis', label: 'Frete grátis',   icon: Truck       },
+  { id: 'percentual',       label: 'Percentual (%)',       icon: Percent     },
+  { id: 'valor_fixo',       label: 'Valor fixo (R$)',      icon: DollarSign  },
+  { id: 'frete_gratis',     label: 'Frete grátis',         icon: Truck       },
+  { id: 'frete_gratis_sul', label: 'Frete grátis (Sul)',   icon: MapPin      },
 ]
 
 const emptyForm = {
@@ -72,7 +73,7 @@ export default function CuponsPage() {
     setErro('')
     if (!form.codigo.trim()) { setErro('Código obrigatório'); return }
     if (!form.tipo_desconto) { setErro('Tipo de desconto obrigatório'); return }
-    if (form.tipo_desconto !== 'frete_gratis' && !form.valor) { setErro('Valor do desconto obrigatório'); return }
+    if (!form.tipo_desconto.startsWith('frete_gratis') && !form.valor) { setErro('Valor do desconto obrigatório'); return }
     if (form.tipo_limite === 'primeiros_usos' && !form.max_usos) { setErro('Número máximo de usos obrigatório'); return }
     if (form.tipo_limite === 'data_expiracao' && !form.data_expiracao) { setErro('Data de expiração obrigatória'); return }
 
@@ -117,6 +118,7 @@ export default function CuponsPage() {
   function labelDesconto(cupom: Cupom) {
     if (cupom.tipo_desconto === 'percentual') return `${cupom.valor}% off`
     if (cupom.tipo_desconto === 'valor_fixo') return `R$ ${(cupom.valor || 0).toFixed(2).replace('.', ',')} off`
+    if (cupom.tipo_desconto === 'frete_gratis_sul') return 'Frete grátis (Sul)'
     return 'Frete grátis'
   }
 
@@ -252,7 +254,7 @@ export default function CuponsPage() {
               {/* Tipo de desconto */}
               <div>
                 <label className="block text-sm font-medium text-vinho mb-2">Tipo de desconto <span className="text-rosa">*</span></label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {TIPOS_DESCONTO.map(t => (
                     <button
                       key={t.id}
@@ -269,10 +271,15 @@ export default function CuponsPage() {
                     </button>
                   ))}
                 </div>
+                {form.tipo_desconto === 'frete_gratis_sul' && (
+                  <p className="text-xs text-vinho/50 mt-2">
+                    Zera o frete apenas para entregas nos estados PR, SC e RS. Nas demais regiões o cupom é recusado.
+                  </p>
+                )}
               </div>
 
               {/* Valor do desconto */}
-              {form.tipo_desconto !== 'frete_gratis' && (
+              {!form.tipo_desconto.startsWith('frete_gratis') && (
                 <div>
                   <label className="block text-sm font-medium text-vinho mb-1">
                     {form.tipo_desconto === 'percentual' ? 'Percentual (%)' : 'Valor (R$)'} <span className="text-rosa">*</span>

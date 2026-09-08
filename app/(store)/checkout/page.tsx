@@ -3,12 +3,13 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Truck, CreditCard, Loader2, Tag, X, CheckCircle2, AlertCircle } from 'lucide-react'
 import { useCart } from '@/lib/CartContext'
+import { isRegiaoSul } from '@/lib/regioes'
 
 type Frete = { nome: string; preco: number; prazo: string; id: string }
 type CupomAplicado = {
   codigo: string
   descricao: string | null
-  tipo_desconto: 'percentual' | 'valor_fixo' | 'frete_gratis'
+  tipo_desconto: 'percentual' | 'valor_fixo' | 'frete_gratis' | 'frete_gratis_sul'
   valor: number | null
   desconto_calculado: number
 }
@@ -66,6 +67,14 @@ export default function CheckoutPage() {
     }
   }, [dados])
 
+  // Remove o cupom de frete grátis Sul se o estado deixar de ser da região Sul
+  useEffect(() => {
+    if (cupom?.tipo_desconto === 'frete_gratis_sul' && !isRegiaoSul(dados.estado)) {
+      setCupom(null)
+      setCupomErro('Cupom removido: válido apenas para a região Sul (PR, SC e RS)')
+    }
+  }, [dados.estado, cupom])
+
   function atualizar(campo: string, valor: string) {
     setDados(d => ({ ...d, [campo]: valor }))
   }
@@ -118,6 +127,7 @@ export default function CheckoutPage() {
           codigo: cupomDigitado.trim(),
           email: dados.email || '',
           subtotal: totalPreco,
+          estado: dados.estado || '',
         }),
       })
       const data = await res.json()
@@ -173,9 +183,10 @@ export default function CheckoutPage() {
   }
 
   // Cálculos com desconto
+  const cupomFreteGratis = cupom?.tipo_desconto === 'frete_gratis' || cupom?.tipo_desconto === 'frete_gratis_sul'
   const fretePreco = freteEscolhido?.preco || 0
-  const freteComDesconto = cupom?.tipo_desconto === 'frete_gratis' ? 0 : fretePreco
-  const descontoItens = cupom && cupom.tipo_desconto !== 'frete_gratis' ? cupom.desconto_calculado : 0
+  const freteComDesconto = cupomFreteGratis ? 0 : fretePreco
+  const descontoItens = cupom && !cupomFreteGratis ? cupom.desconto_calculado : 0
   const totalFinal = totalPreco - descontoItens + freteComDesconto
 
   if (itens.length === 0) {
@@ -336,6 +347,8 @@ export default function CheckoutPage() {
                       <p className="text-green-600 text-xs">
                         {cupom.tipo_desconto === 'frete_gratis'
                           ? 'Frete grátis aplicado'
+                          : cupom.tipo_desconto === 'frete_gratis_sul'
+                          ? 'Frete grátis (região Sul) aplicado'
                           : cupom.tipo_desconto === 'percentual'
                           ? `${cupom.valor}% de desconto — você economiza R$ ${cupom.desconto_calculado.toFixed(2).replace('.', ',')}`
                           : `R$ ${(cupom.valor || 0).toFixed(2).replace('.', ',')} de desconto`}
@@ -423,7 +436,7 @@ export default function CheckoutPage() {
                   <span>-R$ {descontoItens.toFixed(2).replace('.', ',')}</span>
                 </div>
               )}
-              {cupom && cupom.tipo_desconto === 'frete_gratis' && (
+              {cupom && cupomFreteGratis && (
                 <div className="flex justify-between text-green-600">
                   <span>Cupom ({cupom.codigo})</span>
                   <span>Frete grátis</span>

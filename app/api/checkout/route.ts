@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server'
 import MercadoPagoConfig, { Preference } from 'mercadopago'
+import { isRegiaoSul } from '@/lib/regioes'
 
 type CupomAplicado = {
   codigo: string
-  tipo_desconto: 'percentual' | 'valor_fixo' | 'frete_gratis'
+  tipo_desconto: 'percentual' | 'valor_fixo' | 'frete_gratis' | 'frete_gratis_sul'
   valor: number | null
   desconto_calculado: number
 }
 
 function aplicarDescontoNosItens(items: any[], cupom: CupomAplicado) {
-  if (cupom.tipo_desconto === 'frete_gratis') {
+  if (cupom.tipo_desconto === 'frete_gratis' || cupom.tipo_desconto === 'frete_gratis_sul') {
     return items.filter(i => i.id !== 'frete')
   }
 
@@ -44,11 +45,17 @@ function aplicarDescontoNosItens(items: any[], cupom: CupomAplicado) {
 }
 
 export async function POST(req: Request) {
-  const { itens, dados, frete, cupom } = await req.json() as {
+  const { itens, dados, frete, cupom: cupomRecebido } = await req.json() as {
     itens: any[]
     dados: any
     frete: any
     cupom?: CupomAplicado | null
+  }
+
+  // Cupom de frete grátis restrito ao Sul: revalida a UF do destinatário no servidor
+  let cupom = cupomRecebido || null
+  if (cupom?.tipo_desconto === 'frete_gratis_sul' && !isRegiaoSul(dados?.estado)) {
+    cupom = null
   }
 
   const token = process.env.MP_ACCESS_TOKEN
