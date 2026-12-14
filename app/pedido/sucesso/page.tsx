@@ -4,11 +4,20 @@ import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { CheckCircle, Heart } from 'lucide-react'
 import { Suspense } from 'react'
+import { useCart } from '@/lib/CartContext'
+import { limparCompraFinalizada } from '@/lib/limparCompra'
 
 function SucessoContent() {
   const searchParams = useSearchParams()
   const paymentId = searchParams.get('payment_id') || searchParams.get('collection_id')
   const status = searchParams.get('status') || searchParams.get('collection_status')
+
+  const { limpar } = useCart()
+
+  useEffect(() => {
+    if (status === 'approved') limparCompraFinalizada(limpar)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status])
 
   useEffect(() => {
     if (paymentId && status === 'approved') {

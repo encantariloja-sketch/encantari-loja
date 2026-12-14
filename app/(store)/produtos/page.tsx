@@ -1,7 +1,7 @@
 'use client'
 import { useState, useMemo, useEffect, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import { Search, Loader2 } from 'lucide-react'
+import { Search, Loader2, X } from 'lucide-react'
 import ProductCard from '@/components/ProductCard'
 import type { Produto } from '@/data/produtos'
 
@@ -16,7 +16,7 @@ function ProdutosContent() {
   const [produtos, setProdutos] = useState<Produto[]>([])
   const [categorias, setCategorias] = useState<Categoria[]>([])
   const [carregando, setCarregando] = useState(true)
-  const [busca, setBusca] = useState('')
+  const busca = (searchParams.get('busca') || '').trim()
   const [subcategoriaAtiva, setSubcategoriaAtiva] = useState('todas')
 
   useEffect(() => {
@@ -37,6 +37,12 @@ function ProdutosContent() {
   function navegarCategoria(id: string) {
     const params = new URLSearchParams()
     if (id !== 'todos') params.set('categoria', id)
+    router.push(`/produtos${params.toString() ? '?' + params.toString() : ''}`)
+  }
+
+  function limparBusca() {
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete('busca')
     router.push(`/produtos${params.toString() ? '?' + params.toString() : ''}`)
   }
 
@@ -92,18 +98,17 @@ function ProdutosContent() {
       <h1 className="heading text-3xl md:text-4xl mb-2">{tituloCategoria}</h1>
       <p className="text-vinho/60 mb-8">{produtosFiltrados.length} produto(s) encontrado(s)</p>
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Buscar produtos..."
-            value={busca}
-            onChange={e => setBusca(e.target.value)}
-            className="input pl-9"
-          />
-        </div>
-        <select value={ordemParam} onChange={e => navegarOrdem(e.target.value)} className="input w-auto min-w-[180px]">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-6">
+        {busca ? (
+          <div className="flex-1 flex items-center gap-2 text-sm text-vinho/80">
+            <Search size={16} className="text-gray-400" />
+            <span>Resultados para <strong>&ldquo;{busca}&rdquo;</strong></span>
+            <button onClick={limparBusca} className="ml-1 p-1 rounded-full hover:bg-gray-100 text-vinho/60" aria-label="Limpar busca">
+              <X size={14} />
+            </button>
+          </div>
+        ) : <div className="flex-1" />}
+        <select value={ordemParam} onChange={e => navegarOrdem(e.target.value)} className="input w-auto min-w-[180px] sm:ml-auto">
           <option value="relevancia">Relevância</option>
           <option value="menor">Menor preço</option>
           <option value="maior">Maior preço</option>
@@ -143,7 +148,7 @@ function ProdutosContent() {
       {produtosFiltrados.length === 0 ? (
         <div className="text-center py-20 text-vinho/50">
           <p className="text-lg">Nenhum produto encontrado.</p>
-          <button onClick={() => { setBusca(''); navegarCategoria('todos') }} className="mt-4 btn-secondary text-sm">
+          <button onClick={() => navegarCategoria('todos')} className="mt-4 btn-secondary text-sm">
             Limpar filtros
           </button>
         </div>

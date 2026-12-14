@@ -66,9 +66,17 @@ export async function POST(req: Request) {
   const client = new MercadoPagoConfig({ accessToken: token })
   const preference = new Preference(client)
 
+  const siteUrlBase = process.env.NEXT_PUBLIC_SITE_URL || ''
+  const urlImagem = (img?: string) =>
+    !img ? undefined : img.startsWith('http') ? img : siteUrlBase ? `${siteUrlBase}${img.startsWith('/') ? '' : '/'}${img}` : undefined
+
+  // Dados completos dos itens ajudam o antifraude do Mercado Pago a aprovar o pagamento
   let items: any[] = itens.map((i: any) => ({
-    id: i.produto.id,
+    id: String(i.produto.id),
     title: i.produto.nome,
+    description: (i.produto.descricao || i.produto.nome || '').slice(0, 250),
+    picture_url: urlImagem(i.produto.imagem),
+    category_id: 'others',
     quantity: i.quantidade,
     unit_price: i.produto.preco,
     currency_id: 'BRL',
@@ -96,29 +104,42 @@ export async function POST(req: Request) {
   }
   const sandbox = process.env.MP_SANDBOX === 'true'
 
+  // Nome e sobrenome separados, telefone com DDD separado: o antifraude compara com o titular do cartão
+  const partesNome = String(dados.nome || '').trim().split(/\s+/)
+  const primeiroNome = partesNome[0] || ''
+  const sobrenome = partesNome.slice(1).join(' ')
+  const telefone = String(dados.telefone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
+  const cep = String(dados.cep || '').replace(/\D/g, '')
+  const referencia = `ENC-${Date.now()}`
+
   try {
     const result = await preference.create({
       body: {
         items,
         payer: {
-          name: dados.nome,
+          name: primeiroNome,
+          surname: sobrenome,
           email: dados.email,
           identification: { type: 'CPF', number: dados.cpf?.replace(/\D/g, '') },
-          phone: { number: dados.telefone?.replace(/\D/g, '') },
+          phone: { area_code: telefone.slice(0, 2), number: telefone.slice(2) },
           address: {
-            zip_code: dados.cep?.replace(/\D/g, ''),
+            zip_code: cep,
             street_name: dados.rua,
             street_number: dados.numero,
           },
         },
         shipments: {
           receiver_address: {
-            zip_code: dados.cep?.replace(/\D/g, ''),
+            zip_code: cep,
             street_name: dados.rua,
             street_number: dados.numero,
             apartment: dados.complemento,
+            city_name: dados.cidade,
+            state_name: dados.estado,
           },
         },
+        external_reference: referencia,
+        statement_descriptor: 'ENCANTARI',
         payment_methods: {
           installments: 12,
         },

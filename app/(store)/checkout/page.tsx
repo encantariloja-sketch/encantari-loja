@@ -22,7 +22,7 @@ const dadosVazios = {
 }
 
 export default function CheckoutPage() {
-  const { itens, totalPreco, limpar } = useCart()
+  const { itens, totalPreco } = useCart()
   const [etapa, setEtapa] = useState<'dados' | 'frete' | 'pagamento'>('dados')
   const [loading, setLoading] = useState(false)
   const [opcoesFretes, setOpcoesFretes] = useState<Frete[]>([])
@@ -160,8 +160,9 @@ export default function CheckoutPage() {
       })
       const data = await res.json()
       if (data.url) {
-        limpar()
-        localStorage.removeItem(STORAGE_KEY)
+        // Carrinho e dados do formulário só são limpos quando o pagamento é aprovado
+        // (página /pedido/sucesso ou /pedido/pendente). Se for recusado, a cliente
+        // volta com tudo preenchido para tentar outro meio de pagamento.
         import('@/lib/supabase').then(({ getSupabase }) => {
           const sb = getSupabase()
           sb.auth.getSession().then(({ data: { session } }) => {
@@ -175,7 +176,9 @@ export default function CheckoutPage() {
           })
         }).catch(() => {})
         window.location.href = data.url
+        return
       }
+      alert(data.erro || 'Não foi possível iniciar o pagamento. Tente novamente.')
     } catch {
       alert('Erro ao finalizar compra. Tente novamente.')
     }
