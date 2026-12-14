@@ -1,18 +1,13 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
+import { isAdmin } from '@/lib/adminAuthServer'
 import { revalidatePath } from 'next/cache'
 import { defaultConfig } from '@/lib/homeConfig'
 
 // ID fixo — garante que sempre existe exatamente uma linha na tabela
 const SINGLETON_ID = '00000000-0000-0000-0000-000000000001'
 
-function isAuthorized() {
-  const key = cookies().get('admin-key')?.value
-  return key === (process.env.ADMIN_PASSWORD || 'encantari2024')
-}
-
 export async function GET() {
-  if (!isAuthorized()) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
+  if (!(await isAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
 
   try {
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -33,7 +28,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (!isAuthorized()) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
+  if (!(await isAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
 
   const { config } = await req.json()
 

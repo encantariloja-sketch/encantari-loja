@@ -1,13 +1,8 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-
-function isAuthorized() {
-  const key = cookies().get('admin-key')?.value
-  return key === (process.env.ADMIN_PASSWORD || 'encantari2024')
-}
+import { isAdmin } from '@/lib/adminAuthServer'
 
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
-  if (!isAuthorized()) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
+  if (!(await isAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
   try {
     const { createServiceClient } = await import('@/lib/supabase')
     const db = createServiceClient()

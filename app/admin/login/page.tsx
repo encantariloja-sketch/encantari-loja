@@ -11,19 +11,25 @@ export default function AdminLoginPage() {
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
+    if (!senha || loading) return
     setLoading(true)
+    setErro('')
     try {
       const res = await fetch('/api/admin/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ senha }),
       })
       if (res.ok) {
-        router.push('/admin')
+        setSenha('')
+        router.replace('/admin')
         router.refresh()
-      } else {
-        setErro('Senha incorreta.')
+        return
       }
+      const data = await res.json().catch(() => ({}))
+      setErro(res.status === 429 ? (data.erro || 'Muitas tentativas. Aguarde 15 minutos.') : 'Senha incorreta.')
+      setSenha('')
     } catch {
       setErro('Erro ao conectar.')
     }
@@ -42,18 +48,25 @@ export default function AdminLoginPage() {
         </div>
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-vinho mb-1">Senha</label>
+            {/* Campo de usuário oculto: permite que o gerenciador de senhas salve a credencial corretamente */}
+            <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden />
+            <label htmlFor="senha-admin" className="block text-sm font-medium text-vinho mb-1">Senha</label>
             <input
+              id="senha-admin"
+              name="password"
               type="password"
+              autoComplete="current-password"
+              maxLength={256}
               value={senha}
               onChange={e => setSenha(e.target.value)}
               className="input"
               placeholder="••••••••"
               autoFocus
+              required
             />
           </div>
-          {erro && <p className="text-red-500 text-sm">{erro}</p>}
-          <button type="submit" disabled={loading} className="btn-primary w-full">
+          {erro && <p role="alert" className="text-red-500 text-sm">{erro}</p>}
+          <button type="submit" disabled={loading || !senha} className="btn-primary w-full disabled:opacity-60">
             {loading ? 'Entrando...' : 'Entrar'}
           </button>
         </form>

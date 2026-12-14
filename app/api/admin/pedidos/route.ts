@@ -1,14 +1,9 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
+import { isAdmin } from '@/lib/adminAuthServer'
 import { enviarEmail, emailPedidoEnviado, emailPedidoProntoRetirada } from '@/lib/email'
 
-function isAuthorized() {
-  const key = cookies().get('admin-key')?.value
-  return key === (process.env.ADMIN_PASSWORD || 'encantari2024')
-}
-
 export async function GET(req: Request) {
-  if (!isAuthorized()) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
+  if (!(await isAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
 
   try {
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -28,7 +23,7 @@ export async function GET(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  if (!isAuthorized()) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
+  if (!(await isAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
 
   const { id, status, rastreio, retirada } = await req.json()
 

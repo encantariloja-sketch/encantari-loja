@@ -1,13 +1,8 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-
-function isAuthorized() {
-  const key = cookies().get('admin-key')?.value
-  return key === (process.env.ADMIN_PASSWORD || 'encantari2024')
-}
+import { isAdmin } from '@/lib/adminAuthServer'
 
 export async function POST() {
-  if (!isAuthorized()) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
+  if (!(await isAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
 
   const token = process.env.MP_ACCESS_TOKEN
   if (!token) return NextResponse.json({ erro: 'MP_ACCESS_TOKEN não configurado' }, { status: 500 })

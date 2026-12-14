@@ -1,20 +1,30 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import { ADMIN_COOKIE, sessaoAdminValida } from '@/lib/adminAuth'
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  const ehLogin = pathname === '/admin/login' || pathname.startsWith('/admin/login/')
 
-  // Proteção admin
-  if (pathname.startsWith('/admin') && !pathname.startsWith('/admin/login')) {
-    const adminKey = request.cookies.get('admin-key')?.value
-    const validKey = process.env.ADMIN_PASSWORD
-    // Se ADMIN_PASSWORD não estiver configurado, bloqueia tudo
-    if (!validKey || adminKey !== validKey) {
+  // Proteção admin: exige sessão assinada (sem ADMIN_PASSWORD configurado, bloqueia tudo)
+  if (pathname.startsWith('/admin')) {
+    const logado = await sessaoAdminValida(request.cookies.get(ADMIN_COOKIE)?.value)
+    if (!ehLogin && !logado) {
       return NextResponse.redirect(new URL('/admin/login', request.url))
+    }
+    // Já logado não precisa ver a tela de login
+    if (ehLogin && logado) {
+      return NextResponse.redirect(new URL('/admin', request.url))
     }
   }
 
   const response = NextResponse.next()
+
+  // Painel admin nunca deve ser indexado nem guardado em cache
+  if (pathname.startsWith('/admin')) {
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    response.headers.set('Cache-Control', 'no-store')
+  }
 
   // Headers de segurança HTTP
   response.headers.set('X-Content-Type-Options', 'nosniff')

@@ -1,14 +1,9 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
+import { isAdmin } from '@/lib/adminAuthServer'
 import { createServiceClient } from '@/lib/supabase'
 
-function checkAdmin() {
-  const key = cookies().get('admin-key')?.value
-  return key === (process.env.ADMIN_PASSWORD || 'encantari2024')
-}
-
 export async function GET() {
-  if (!checkAdmin()) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
+  if (!(await isAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
 
   const db = createServiceClient()
   const { data, error } = await db
@@ -21,7 +16,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (!checkAdmin()) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
+  if (!(await isAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
 
   const body = await req.json()
   const db = createServiceClient()
@@ -48,7 +43,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  if (!checkAdmin()) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
+  if (!(await isAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
 
   const body = await req.json()
   const { id, ...updates } = body
@@ -67,7 +62,7 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  if (!checkAdmin()) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
+  if (!(await isAdmin())) return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
 
   const { searchParams } = new URL(req.url)
   const id = searchParams.get('id')

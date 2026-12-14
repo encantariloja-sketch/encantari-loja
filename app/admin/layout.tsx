@@ -20,12 +20,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname()
   const router = useRouter()
 
+  const ehLogin = pathname === '/admin/login'
+
   // Verifica sessão admin no cliente (segunda camada após middleware)
   useEffect(() => {
-    fetch('/api/admin/auth', { method: 'GET' })
+    if (ehLogin) return
+    fetch('/api/admin/auth', { method: 'GET', cache: 'no-store' })
       .then(r => { if (!r.ok) router.push('/admin/login') })
       .catch(() => router.push('/admin/login'))
-  }, [router])
+  }, [router, ehLogin])
 
   // Desativa autocorrect/autocapitalize do browser em todos os inputs do admin
   useEffect(() => {
@@ -47,7 +50,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   async function sair() {
     await fetch('/api/admin/auth', { method: 'DELETE' })
     router.push('/admin/login')
+    router.refresh()
   }
+
+  // Tela de login: sem barra lateral nem menus do painel
+  if (ehLogin) return <>{children}</>
 
   return (
     <div className="min-h-screen bg-gray-50">

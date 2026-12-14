@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
+import { isAdmin } from '@/lib/adminAuthServer'
 import { createServiceClient } from '@/lib/supabase'
 
 const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
@@ -7,9 +7,7 @@ const EXTENSOES_PERMITIDAS = ['jpg', 'jpeg', 'png', 'webp', 'gif']
 const TAMANHO_MAXIMO = 8 * 1024 * 1024 // 8 MB
 
 export async function POST(req: Request) {
-  const adminKey = cookies().get('admin-key')?.value
-  const validKey = process.env.ADMIN_PASSWORD
-  if (!validKey || adminKey !== validKey) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ erro: 'Não autorizado' }, { status: 401 })
   }
 

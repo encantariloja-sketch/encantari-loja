@@ -1,82 +1,86 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
+import { ADMIN_COOKIE, ADMIN_SESSAO_SEGUNDOS, criarSessaoAdmin, senhaAdminConfere } from '@/lib/adminAuth'
+import { isAdmin } from '@/lib/adminAuthServer'
 
-// Rate limiting simples em memória (por instância serverless)
-// Protege contra força bruta — 5 tentativas por IP a cada 15 minutos
-const tentativas = new Map<string, { count: number; resetAt: number }>()
+// Rate limiting em memória (por instância serverless).
+// 5 tentativas erradas por IP a cada 15 minutos, mais um limite geral contra ataque distribuído.
+const JANELA_MS = 15 * 60 * 1000
+const MAX_POR_IP = 5
+const MAX_GLOBAL = 30
+const falhas = new Map<string, { count: number; resetAt: number }>()
+let falhasGlobais = { count: 0, resetAt: 0 }
 
-function checarRateLimit(ip: string): boolean {
+function bloqueado(ip: string): boolean {
   const agora = Date.now()
-  const limite = tentativas.get(ip)
-
-  if (limite) {
-    if (agora < limite.resetAt) {
-      if (limite.count >= 5) return false
-      limite.count++
-    } else {
-      tentativas.set(ip, { count: 1, resetAt: agora + 15 * 60 * 1000 })
-    }
-  } else {
-    tentativas.set(ip, { count: 1, resetAt: agora + 15 * 60 * 1000 })
-  }
-  return true
+  if (agora > falhasGlobais.resetAt) falhasGlobais = { count: 0, resetAt: agora + JANELA_MS }
+  const f = falhas.get(ip)
+  if (f && agora > f.resetAt) falhas.delete(ip)
+  return (falhas.get(ip)?.count ?? 0) >= MAX_POR_IP || falhasGlobais.count >= MAX_GLOBAL
 }
 
-function resetarTentativas(ip: string) {
-  tentativas.delete(ip)
+function registrarFalha(ip: string) {
+  const agora = Date.now()
+  const f = falhas.get(ip)
+  if (f && agora <= f.resetAt) f.count++
+  else falhas.set(ip, { count: 1, resetAt: agora + JANELA_MS })
+  falhasGlobais.count++
+  // Evita crescimento indefinido do mapa
+  if (falhas.size > 5000) falhas.clear()
+}
+
+const esperar = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+const opcoesCookie = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'strict' as const,
+  path: '/',
 }
 
 export async function POST(req: Request) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
 
-  if (!checarRateLimit(ip)) {
-    return NextResponse.json(
-      { erro: 'Muitas tentativas. Aguarde 15 minutos.' },
-      { status: 429 }
-    )
+  if (bloqueado(ip)) {
+    return NextResponse.json({ erro: 'Muitas tentativas. Aguarde 15 minutos.' }, { status: 429 })
   }
 
-  const { senha } = await req.json()
-  const senhaCorreta = process.env.ADMIN_PASSWORD
-
-  if (!senhaCorreta) {
+  if (!process.env.ADMIN_PASSWORD) {
     console.error('[AUTH] ADMIN_PASSWORD não configurado!')
     return NextResponse.json({ erro: 'Servidor não configurado' }, { status: 503 })
   }
 
-  if (senha !== senhaCorreta) {
+  let senha: unknown
+  try {
+    senha = (await req.json())?.senha
+  } catch {
+    return NextResponse.json({ erro: 'Requisição inválida' }, { status: 400 })
+  }
+
+  if (!(await senhaAdminConfere(senha))) {
+    registrarFalha(ip)
+    console.warn(`[AUTH] Tentativa de login admin falhou (ip ${ip})`)
+    await esperar(800) // atrasa força bruta
     return NextResponse.json({ erro: 'Senha incorreta' }, { status: 401 })
   }
 
-  resetarTentativas(ip)
+  falhas.delete(ip)
 
   const response = NextResponse.json({ ok: true })
-  response.cookies.set('admin-key', senhaCorreta, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
-    maxAge: 60 * 60 * 8, // 8 horas
-    path: '/',
-  })
+  response.cookies.set(ADMIN_COOKIE, await criarSessaoAdmin(), { ...opcoesCookie, maxAge: ADMIN_SESSAO_SEGUNDOS })
+  // Remove o cookie antigo, que guardava a senha em texto puro
+  response.cookies.set('admin-key', '', { ...opcoesCookie, maxAge: 0 })
   return response
 }
 
 export async function DELETE() {
   const response = NextResponse.json({ ok: true })
-  response.cookies.set('admin-key', '', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
-    maxAge: 0,
-    path: '/',
-  })
+  response.cookies.set(ADMIN_COOKIE, '', { ...opcoesCookie, maxAge: 0 })
+  response.cookies.set('admin-key', '', { ...opcoesCookie, maxAge: 0 })
   return response
 }
 
 export async function GET() {
-  const adminKey = cookies().get('admin-key')?.value
-  const validKey = process.env.ADMIN_PASSWORD
-  if (!validKey || adminKey !== validKey) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ autenticado: false }, { status: 401 })
   }
   return NextResponse.json({ autenticado: true })
